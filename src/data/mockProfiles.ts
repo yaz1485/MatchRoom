@@ -1,0 +1,58 @@
+﻿import type { Profile } from '../types';
+
+export type { Profile };
+
+export const mockProfiles: Profile[] = [
+  {
+    id: '1',
+    name: 'Ana López',
+    age: 24,
+    city: 'Ciudad de México',
+    compatibility: 92,
+    bio: 'Estudiante de diseño. Tranquila, ordenada y me gusta cocinar.',
+    tags: ['No fumadora', 'Ordenada', 'Sin mascotas', 'Madrugadora'],
+    rentType: 'Busca cuarto',
+    rentZone: 'Coyoacán',
+    budget: '$4,000 - $6,000 / mes',
+    color: '#6C5CE7',
+  },
+  {
+    id: '2',
+    name: 'Carlos Ruiz',
+    age: 27,
+    city: 'Ciudad de México',
+    compatibility: 81,
+    bio: 'Desarrollador remoto. Me gusta el cine y recibir amigos de vez en cuando.',
+    tags: ['Trabaja en casa', 'Amante de mascotas', 'Social'],
+    rentType: 'Busca depto compartido',
+    rentZone: 'Roma Norte',
+    budget: '$6,000 - $8,000 / mes',
+    color: '#00B894',
+  },
+  {
+    id: '3',
+    name: 'Sofía Méndez',
+    age: 22,
+    city: 'Ciudad de México',
+    compatibility: 67,
+    bio: 'Estudio medicina, casi siempre estoy en la biblioteca. Busco silencio.',
+    tags: ['Estudiosa', 'Nocturna', 'No fumadora'],
+    rentType: 'Busca cuarto',
+    rentZone: 'Copilco',
+    budget: '$3,500 - $5,000 / mes',
+    color: '#E17055',
+  },
+  {
+    id: '4',
+    name: 'Diego Torres',
+    age: 25,
+    city: 'Ciudad de México',
+    compatibility: 54,
+    bio: 'Músico y fan del deporte. Me gusta un ambiente relajado.',
+    tags: ['Fumador', 'Social', 'Nocturno'],
+    rentType: 'Busca depto compartido',
+    rentZone: 'Narvarte',
+    budget: '$5,000 - $7,000 / mes',
+    color: '#0984E3',
+  },
+];
