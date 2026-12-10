@@ -11,7 +11,8 @@ type Props = {
   onMessage: () => void;
 };
 
-const compatColor = (value: number) => {
+const compatColor = (value: number | null) => {
+  if (value === null) return colors.muted;
   if (value >= 80) return colors.success;
   if (value >= 60) return colors.warning;
   return colors.danger;
@@ -45,9 +46,13 @@ const ProfileCard = ({
         </View>
         <View style={[styles.badge, { borderColor: color }]}>
           <Text style={[styles.badgeValue, { color }]}>
-            {profile.compatibility}%
+            {profile.compatibility === null
+              ? '—'
+              : `${profile.compatibility}%`}
           </Text>
-          <Text style={styles.badgeLabel}>compatible</Text>
+          <Text style={styles.badgeLabel}>
+            {profile.compatibility === null ? 'sin datos' : 'compatible'}
+          </Text>
         </View>
       </View>
 
@@ -55,7 +60,7 @@ const ProfileCard = ({
         <View
           style={[
             styles.fill,
-            { width: `${profile.compatibility}%`, backgroundColor: color },
+            { width: `${profile.compatibility ?? 0}%`, backgroundColor: color },
           ]}
         />
       </View>

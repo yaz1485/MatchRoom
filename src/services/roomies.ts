@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
+import { calcularCompatibilidad } from './compatibilidad';
 import {
-  FeedRow,
   Genero,
   MatchRow,
   NivelTolerancia,
@@ -10,7 +10,8 @@ import {
   ZonaInteres,
 } from '../types';
 
-const compatColor = (value: number) => {
+const compatColor = (value: number | null) => {
+  if (value === null) return '#8E8E93';
   if (value >= 80) return '#00B894';
   if (value >= 60) return '#F39C12';
   return '#E17055';
@@ -40,14 +41,6 @@ const buildTags = (perfil: PerfilEstiloVida | null): string[] => {
   return tags;
 };
 
-const FEED_FIELDS = `
-  puntaje_global,
-  puntaje_horarios,
-  puntaje_presupuesto,
-  puntaje_habitos,
-  puntaje_sentimiento,
-`;
-
 const USUARIO_FIELDS = `
   id_usuario, nombre, correo, edad, genero, foto_url, fecha_registro, estado,
   perfil_estilo_vida ( * ),
@@ -56,11 +49,10 @@ const USUARIO_FIELDS = `
 
 const mapUsuarioToProfile = (
   usuario: UsuarioConDetalle,
-  puntaje: number,
+  compatibility: number | null,
 ): Profile => {
   const perfil = unwrapPerfil(usuario.perfil_estilo_vida);
   const zona = usuario.zona_interes?.[0]?.nombre_zona ?? 'Sin zona';
-  const compatibility = Math.round(Number(puntaje));
 
   return {
     id: usuario.id_usuario,
@@ -77,45 +69,28 @@ const mapUsuarioToProfile = (
   };
 };
 
+// Usuarios registrados y activos, del más al menos compatible conmigo.
+// Quienes no han llenado su perfil aparecen al final, sin porcentaje.
 export const getFeed = async (userId: string): Promise<Profile[]> => {
-  try {
-    const [comoA, comoB] = await Promise.all([
-      supabase
-        .from('compatibilidad')
-        .select(`${FEED_FIELDS} usuario_b:usuario!compatibilidad_id_usuario_b_fkey ( ${USUARIO_FIELDS} )`)
-        .eq('id_usuario_a', userId),
-      supabase
-        .from('compatibilidad')
-        .select(`${FEED_FIELDS} usuario_a:usuario!compatibilidad_id_usuario_a_fkey ( ${USUARIO_FIELDS} )`)
-        .eq('id_usuario_b', userId),
-    ]);
+  const { data, error } = await supabase
+    .from('usuario')
+    .select(USUARIO_FIELDS)
+    .eq('estado', 'activo');
+  if (error) throw error;
 
-    if (comoA.error || comoB.error) {
-      console.warn('Sin resultados de compatibilidad:', comoA.error || comoB.error);
-      return [];
-    }
+  const usuarios = (data ?? []) as unknown as UsuarioConDetalle[];
+  const yo = usuarios.find(u => u.id_usuario === userId);
+  const miPerfil = unwrapPerfil(yo?.perfil_estilo_vida);
 
-    const vistos = new Set<string>();
-    const perfiles: Profile[] = [];
-
-    const add = (usuario: UsuarioConDetalle | null, puntaje: number) => {
-      if (!usuario || vistos.has(usuario.id_usuario)) return;
-      vistos.add(usuario.id_usuario);
-      perfiles.push(mapUsuarioToProfile(usuario, puntaje));
-    };
-
-    (comoA.data as unknown as Array<FeedRow & { usuario_b: UsuarioConDetalle | null }>).forEach(
-      row => add(row.usuario_b, row.puntaje_global),
-    );
-    (comoB.data as unknown as Array<FeedRow & { usuario_a: UsuarioConDetalle | null }>).forEach(
-      row => add(row.usuario_a, row.puntaje_global),
-    );
-
-    return perfiles.sort((a, b) => b.compatibility - a.compatibility);
-  } catch (err) {
-    console.error('Error al obtener el feed:', err);
-    return [];
-  }
+  return usuarios
+    .filter(u => u.id_usuario !== userId)
+    .map(u =>
+      mapUsuarioToProfile(
+        u,
+        calcularCompatibilidad(miPerfil, unwrapPerfil(u.perfil_estilo_vida)),
+      ),
+    )
+    .sort((a, b) => (b.compatibility ?? -1) - (a.compatibility ?? -1));
 };
 
 export const getOutgoingLikes = async (userId: string): Promise<string[]> => {

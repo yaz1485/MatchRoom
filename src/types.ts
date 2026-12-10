@@ -95,7 +95,8 @@ export type Profile = {
   name: string;
   age: number | null;
   city: string;
-  compatibility: number;
+  // null: falta llenar alguno de los dos perfiles
+  compatibility: number | null;
   bio: string;
   tags: string[];
   rentType: string;

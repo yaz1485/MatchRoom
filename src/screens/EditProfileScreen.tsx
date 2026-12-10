@@ -43,6 +43,42 @@ const GENEROS: { value: Genero; label: string }[] = [
 const unwrap = (perfil: UsuarioConDetalle['perfil_estilo_vida']) =>
   Array.isArray(perfil) ? perfil[0] ?? null : perfil;
 
+// Convierte "7:30", "23.00", "11 pm" o "11:00 p.m." a "HH:MM".
+// Devuelve null si está vacía y undefined si no se entiende.
+const normalizarHora = (texto: string): string | null | undefined => {
+  const limpio = texto
+    .toLowerCase()
+    .replace(/(\d)\.(\d)/, '$1:$2')
+    .replace(/[\s.]/g, '')
+    .replace(/(hrs|hr|hs|h)$/, '');
+  if (!limpio) return null;
+
+  const partes = limpio.match(/^(\d{1,2})(?::(\d{2}))?(am|pm)?$/);
+  if (!partes) return undefined;
+  const [, horaTexto, minutos, periodo] = partes;
+  // "11" solo es ambiguo: puede ser de la mañana o de la noche
+  if (!minutos && !periodo) return undefined;
+
+  let hora = Number(horaTexto);
+  if (periodo) {
+    if (hora < 1 || hora > 12) return undefined;
+    hora = (hora % 12) + (periodo === 'pm' ? 12 : 0);
+  }
+  if (hora > 23 || Number(minutos ?? 0) > 59) return undefined;
+  return `${String(hora).padStart(2, '0')}:${minutos ?? '00'}`;
+};
+
+// Los errores de la base de datos no son instancias de Error
+const mensajeDeError = (e: unknown, porDefecto: string): string => {
+  if (!e || typeof e !== 'object') return porDefecto;
+  const { message, code } = e as { message?: string; code?: string };
+  if (!message) return porDefecto;
+  if (/network|fetch/i.test(message)) {
+    return 'Sin conexión. Revisa tu internet e intenta de nuevo.';
+  }
+  return code ? `${message} (código ${code})` : message;
+};
+
 const NivelSelector = ({
   value,
   onChange,
@@ -130,7 +166,7 @@ const EditProfileScreen = ({ user, onClose, onSaved }: Props) => {
       } catch (e) {
         Alert.alert(
           'Error',
-          e instanceof Error ? e.message : 'No se pudo cargar tu perfil',
+          mensajeDeError(e, 'No se pudo cargar tu perfil'),
         );
       } finally {
         setLoading(false);
@@ -160,11 +196,23 @@ const EditProfileScreen = ({ user, onClose, onSaved }: Props) => {
       return;
     }
 
+    const dormir = normalizarHora(horaDormir);
+    const despertar = normalizarHora(horaDespertar);
+    if (dormir === undefined || despertar === undefined) {
+      Alert.alert(
+        'Hora inválida',
+        `Revisa la hora de ${
+          dormir === undefined ? 'dormir' : 'despertar'
+        }. Escríbela como 23:00 o 11:00 pm.`,
+      );
+      return;
+    }
+
     const input: PerfilInput = {
       edad: edadNum,
       genero,
-      hora_dormir: horaDormir.trim() || null,
-      hora_despertar: horaDespertar.trim() || null,
+      hora_dormir: dormir,
+      hora_despertar: despertar,
       nivel_limpieza: limpieza,
       tolerancia_ruido: ruido,
       tolerancia_visitas: visitas,
@@ -184,7 +232,7 @@ const EditProfileScreen = ({ user, onClose, onSaved }: Props) => {
     } catch (e) {
       Alert.alert(
         'Error al guardar',
-        e instanceof Error ? e.message : 'Intenta de nuevo',
+        mensajeDeError(e, 'Intenta de nuevo'),
       );
     } finally {
       setSaving(false);
