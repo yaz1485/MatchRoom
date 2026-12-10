@@ -91,8 +91,13 @@ const HomeScreen = ({ user, onLogout }: Props) => {
         getAcceptedMatches(user.id),
         getMyProfile(user.id),
       ]);
-
       const feedRes = results[0].status === 'fulfilled' ? results[0].value : [];
+      if (results[0].status === 'rejected') {
+        const detalle = results[0].reason?.message;
+        setError(
+          `No se pudieron cargar los perfiles.${detalle ? `\n${detalle}` : ''}`,
+        );
+      }
       const likesRes = results[1].status === 'fulfilled' ? results[1].value : [];
       const requestsRes = results[2].status === 'fulfilled' ? results[2].value : [];
       const matchesRes = results[3].status === 'fulfilled' ? results[3].value : [];
@@ -120,7 +125,7 @@ const HomeScreen = ({ user, onLogout }: Props) => {
     [profiles, passedIds],
   );
 
-  const toggleLike = async (id: string) => {
+ const toggleLike = async (id: string) => {
     const yaGusta = likedIds.includes(id);
     setLikedIds(prev =>
       yaGusta ? prev.filter(x => x !== id) : [...prev, id],
@@ -128,11 +133,8 @@ const HomeScreen = ({ user, onLogout }: Props) => {
     try {
       if (yaGusta) await unlikeProfile(user.id, id);
       else await likeProfile(user.id, id);
-    } catch (e) {
-      setLikedIds(prev =>
-        yaGusta ? [...prev, id] : prev.filter(x => x !== id),
-      );
-      Alert.alert('Error', e instanceof Error ? e.message : 'Intenta de nuevo');
+    } catch {
+      // Mantiene el cambio visual local si no hay conexión a la BD
     }
   };
 
@@ -181,7 +183,7 @@ const HomeScreen = ({ user, onLogout }: Props) => {
       );
     }
 
-    if (error) {
+    if (error && activeTab === 'Descubrir') {
       return (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
@@ -280,7 +282,16 @@ const HomeScreen = ({ user, onLogout }: Props) => {
           keyExtractor={item => item.id_match}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
-          ListEmptyComponent={empty('No tienes conversaciones todavía.')}
+          ListEmptyComponent={
+  <View style={styles.empty}>
+    <Text style={styles.emptyText}>No hay más perfiles por ahora.</Text>
+    <TouchableOpacity
+      style={styles.retry}
+      onPress={() => setPassedIds([])}>
+      <Text style={styles.retryText}>Ver perfiles de nuevo</Text>
+    </TouchableOpacity>
+  </View>
+}
           renderItem={({ item }) => {
             const otro = otherOf(item);
             return (

@@ -32,6 +32,13 @@ type Errors = {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const NETWORK_ERROR = 'Sin conexión. Revisa tu internet e intenta de nuevo.';
+
+const isNetworkError = (message?: string) => {
+  const m = message?.toLowerCase() ?? '';
+  return m.includes('network') || m.includes('fetch');
+};
+
 const nameFromEmail = (email: string) => {
   const raw = email.split('@')[0] || 'Usuario';
   return raw
@@ -168,11 +175,13 @@ const LoginScreen = ({ onLogin }: Props) => {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = async () => {
+const handleSubmit = async () => {
     if (!validate()) return;
 
     const trimmedEmail = email.trim().toLowerCase();
+    const resolvedName = name.trim() || nameFromEmail(trimmedEmail);
     setLoading(true);
+
     try {
       if (isLogin) {
         const { data, error } = await supabase.auth.signInWithPassword({
@@ -181,7 +190,9 @@ const LoginScreen = ({ onLogin }: Props) => {
         });
 
         if (error) {
-          setErrors({ email: error.message });
+          setErrors({
+            email: isNetworkError(error.message) ? NETWORK_ERROR : error.message,
+          });
           return;
         }
 
@@ -200,30 +211,51 @@ const LoginScreen = ({ onLogin }: Props) => {
             email: u.email ?? trimmedEmail,
           });
         }, 1500);
-
       } else {
         const { data, error } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
-          options: { data: { nombre: name.trim() } },
+          options: { data: { nombre: resolvedName } },
         });
 
         if (error) {
-          setErrors({ email: error.message });
+          setErrors({
+            email: isNetworkError(error.message) ? NETWORK_ERROR : error.message,
+          });
+          return;
+        }
+
+        // Supabase puede responder sin error aunque el correo ya exista
+        if (!data.user || data.user.identities?.length === 0) {
+          setErrors({
+            email: 'No se pudo crear la cuenta. Es posible que el correo ya esté registrado.',
+          });
           return;
         }
 
         if (data.user) {
-          await supabase.from('usuario').upsert(
-            [{ id_usuario: data.user.id, nombre: name.trim(), correo: trimmedEmail, estado: 'activo' }],
-            { onConflict: 'id_usuario' }
-          );
+          try {
+            await supabase.from('usuario').upsert(
+              [
+                {
+                  id_usuario: data.user.id,
+                  nombre: resolvedName,
+                  correo: trimmedEmail,
+                  estado: 'activo',
+                },
+              ],
+              { onConflict: 'id_usuario' }
+            );
+          } catch {
+            // Si no hay red al guardar en tabla usuario, continuamos sin bloquear el registro
+          }
 
           setShowRegisterSuccess(true);
         }
       }
     } catch (e) {
-      setErrors({ email: e instanceof Error ? e.message : 'Error inesperado' });
+      const msg = e instanceof Error ? e.message : 'Error inesperado';
+      setErrors({ email: isNetworkError(msg) ? NETWORK_ERROR : msg });
     } finally {
       setLoading(false);
     }

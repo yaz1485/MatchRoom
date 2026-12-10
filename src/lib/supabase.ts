@@ -7,14 +7,14 @@
   const envProcess = typeof process !== 'undefined' ? process.env : {};
 
   const supabaseUrl =
-    Config.SUPABASE_URL ||
-    envProcess.SUPABASE_URL ||
-    'https://vfxpuoveqfvpdiobeudn.supabase.co';
+  Config.SUPABASE_URL ||
+  envProcess.SUPABASE_URL ||
+  'https://axxrnpqbztnybmmfqjxk.supabase.co';
 
-  const supabaseAnonKey =
-    Config.SUPABASE_ANON_KEY ||
-    envProcess.SUPABASE_ANON_KEY ||
-    'sb_publishable_lyFVrUjf1led6gsvzN7KRA_G6Jgh5x3';
+const supabaseAnonKey =
+  Config.SUPABASE_ANON_KEY ||
+  envProcess.SUPABASE_ANON_KEY ||
+  'sb_publishable_dW4dzeqLX959H3MQlvKF5Q_U2N-axpx';
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.warn(

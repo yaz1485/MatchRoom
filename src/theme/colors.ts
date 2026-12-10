@@ -10,5 +10,6 @@
   border: '#E5E5EA',        // Bordes suaves
   inputBg: '#F2F2F7',       // Fondo de campos de texto
   danger: '#FF3B30',        // Rojo para errores
+  warning: '#F39C12',       // Ámbar para compatibilidad media
   success: '#34C759',       // Verde para estados activos/exitosos
 };
